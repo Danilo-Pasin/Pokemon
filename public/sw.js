@@ -100,7 +100,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Imagens das cartas
-  if (url.hostname === 'assets.tcgdex.net') {
+  if (['assets.tcgdex.net', 'product-images.tcgplayer.com', 'images.pokemontcg.io'].includes(url.hostname)) {
     event.respondWith(
       caches.open(IMAGES_CACHE).then(async (cache) => {
         const hit = await cache.match(request)

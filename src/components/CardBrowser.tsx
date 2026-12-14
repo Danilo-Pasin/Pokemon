@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import type { PokemonCard } from '@/lib/types'
+import { formatBRL, priceBRL, type FxRates } from '@/lib/fx'
 import { getBrowserClient } from '@/lib/supabase-browser'
 import { AuthButton } from './AuthButton'
 import { CardTile } from './CardTile'
@@ -15,11 +16,12 @@ const isDuplicate = (c: PokemonCard) => c.quantidade > 1
 
 const TAB_PARAMS: Record<string, Tab> = { repetidos: 'duplicates', tenho: 'owned', faltam: 'missing' }
 
-export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
+export function CardBrowser({ cards: initialCards, fx }: { cards: PokemonCard[]; fx: FxRates }) {
   const searchParams = useSearchParams()
   const [cards, setCards] = useState(initialCards)
   const [tab, setTab] = useState<Tab>(() => TAB_PARAMS[searchParams.get('aba') ?? ''] ?? 'all')
   const [query, setQuery] = useState('')
+  const [rarity, setRarity] = useState('')
   const [loggedIn, setLoggedIn] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -49,7 +51,14 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
     const copies = cards.reduce((sum, c) => sum + c.quantidade, 0)
     const extras = cards.reduce((sum, c) => sum + Math.max(c.quantidade - 1, 0), 0)
     const duplicateCards = cards.filter(isDuplicate).length
-    return { owned, total: cards.length, copies, extras, duplicateCards }
+    const value = cards.reduce((sum, c) => sum + (priceBRL(c, fx) ?? 0) * c.quantidade, 0)
+    return { owned, total: cards.length, copies, extras, duplicateCards, value }
+  }, [cards, fx])
+
+  const rarities = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const c of cards) counts.set(c.raridade, (counts.get(c.raridade) ?? 0) + 1)
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])
   }, [cards])
 
   const percent = stats.total ? Math.round((stats.owned / stats.total) * 100) : 0
@@ -67,6 +76,7 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
       if (tab === 'owned' && !isOwned(c)) return false
       if (tab === 'missing' && isOwned(c)) return false
       if (tab === 'duplicates' && !isDuplicate(c)) return false
+      if (rarity && c.raridade !== rarity) return false
       if (!q) return true
       return (
         c.nome_original.toLowerCase().includes(q) ||
@@ -74,7 +84,7 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
         String(c.numero_sequencial) === q
       )
     })
-  }, [cards, tab, query])
+  }, [cards, tab, query, rarity])
 
   return (
     <>
@@ -101,6 +111,10 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
           <div className="rounded-2xl border border-border bg-surface-2 px-3 py-2 sm:px-5 sm:py-3">
             <dt className="text-xs uppercase tracking-wider text-muted">Repetidas</dt>
             <dd className="text-2xl font-semibold tabular-nums text-accent-2">{stats.extras}</dd>
+          </div>
+          <div className="col-span-2 rounded-2xl border border-border bg-surface-2 px-3 py-2 sm:px-5 sm:py-3">
+            <dt className="text-xs uppercase tracking-wider text-muted">Valor estimado da coleção</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-success">{formatBRL(stats.value)}</dd>
           </div>
         </dl>
       </section>
@@ -140,6 +154,22 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
               className="w-full rounded-full border border-border bg-surface px-5 py-2.5 text-sm placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
             />
           </label>
+          <label className="block">
+            <span className="sr-only">Filtrar por raridade</span>
+            <select
+              id="filter-rarity"
+              value={rarity}
+              onChange={(e) => setRarity(e.target.value)}
+              className="w-full rounded-full border border-border bg-surface px-4 py-2.5 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 sm:w-auto"
+            >
+              <option value="">Todas as raridades</option>
+              {rarities.map(([r, n]) => (
+                <option key={r} value={r}>
+                  {r} ({n})
+                </option>
+              ))}
+            </select>
+          </label>
           <AuthButton loggedIn={loggedIn} onSignedOut={() => setLoggedIn(false)} />
         </div>
       </div>
@@ -163,7 +193,14 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {visible.map((card) => (
             <li key={card.id}>
-              <CardTile card={card} onChangeQty={loggedIn ? (d) => changeQty(card, d) : undefined} />
+              <CardTile
+                card={card}
+                price={(() => {
+                  const p = priceBRL(card, fx)
+                  return p != null ? formatBRL(p) : null
+                })()}
+                onChangeQty={loggedIn ? (d) => changeQty(card, d) : undefined}
+              />
             </li>
           ))}
         </ul>

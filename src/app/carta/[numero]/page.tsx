@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { getCardByNumber } from '@/lib/cards'
+import { formatBRL, getFxRates, priceBRL } from '@/lib/fx'
 
 export const metadata: Metadata = { title: 'Carta' }
 
@@ -11,7 +12,7 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
   const n = Number(numero)
   if (!Number.isInteger(n)) notFound()
 
-  const { card, prev, next, error } = await getCardByNumber(n)
+  const [{ card, prev, next, error }, fx] = await Promise.all([getCardByNumber(n), getFxRates()])
   if (error) {
     return <p className="rounded-2xl border border-accent/40 bg-accent/10 p-6 text-accent">Erro ao carregar a carta.</p>
   }
@@ -19,6 +20,7 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
 
   const name = card.nome_pt_br || card.nome_original
   const extras = Math.max(card.quantidade - 1, 0)
+  const brl = priceBRL(card, fx)
   const updated = card.prices_updated_at
     ? new Date(card.prices_updated_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
     : null
@@ -60,6 +62,13 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
               {extras > 0 && <span className="ml-2 text-sm text-accent-2">({extras} repetida{extras > 1 ? 's' : ''})</span>}
             </dd>
           </div>
+          <div className="col-span-2 rounded-2xl border border-border bg-surface p-4">
+            <dt className="text-xs uppercase tracking-wider text-muted">Preço (R$)</dt>
+            <dd className="mt-1 text-3xl font-semibold tabular-nums text-success">{brl != null ? formatBRL(brl) : '—'}</dd>
+            {brl != null && card.quantidade > 1 && (
+              <p className="mt-1 text-xs text-muted">{card.quantidade} cópias: {formatBRL(brl * card.quantidade)}</p>
+            )}
+          </div>
           <div className="rounded-2xl border border-border bg-surface p-4">
             <dt className="text-xs uppercase tracking-wider text-muted">Preço (US$)</dt>
             <dd className="mt-1 text-2xl font-semibold tabular-nums">
@@ -73,7 +82,7 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
             </dd>
           </div>
         </dl>
-        {updated && <p className="mt-2 text-xs text-muted">Preços atualizados em {updated} (TCGplayer / Cardmarket)</p>}
+        {updated && <p className="mt-2 text-xs text-muted">Preços atualizados em {updated} (TCGplayer / Cardmarket). Conversão para R$ com US$ 1 = {formatBRL(fx.usd)}.</p>}
         {card.dex_id && (
           <p className="mt-4 text-sm text-muted">
             Pokédex nacional: <span className="text-foreground">#{card.dex_id}</span>

@@ -1,9 +1,10 @@
 import { Suspense } from 'react'
 import { getCards } from '@/lib/cards'
+import { getFxRates } from '@/lib/fx'
 import { CardBrowser } from '@/components/CardBrowser'
 
 async function Cards() {
-  const { cards, error } = await getCards()
+  const [{ cards, error }, fx] = await Promise.all([getCards(), getFxRates()])
 
   if (error) {
     return (
@@ -21,7 +22,7 @@ async function Cards() {
     )
   }
 
-  return <CardBrowser cards={cards} />
+  return <CardBrowser cards={cards} fx={fx} />
 }
 
 function CardsSkeleton() {

@@ -19,9 +19,11 @@ type Props = {
   card: PokemonCard
   /** Quando definido (modo edicao), mostra os botoes - e + */
   onChangeQty?: (delta: 1 | -1) => void
+  /** Preco ja formatado em reais */
+  price?: string | null
 }
 
-export function CardTile({ card, onChangeQty }: Props) {
+export function CardTile({ card, onChangeQty, price }: Props) {
   const name = card.nome_pt_br || card.nome_original
   const qty = card.quantidade
   const owned = qty > 0
@@ -62,7 +64,7 @@ export function CardTile({ card, onChangeQty }: Props) {
         <h2 className="truncate text-sm font-semibold">{name}</h2>
         <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted">
           <span className="truncate">{card.raridade}</span>
-          {card.price_usd != null && <span className="shrink-0 text-foreground/80">US$ {card.price_usd.toFixed(2)}</span>}
+          {price && <span className="shrink-0 text-foreground/80">{price}</span>}
         </div>
         {extras > 0 && (
           <p className="mt-1 text-xs font-medium text-accent-2">
