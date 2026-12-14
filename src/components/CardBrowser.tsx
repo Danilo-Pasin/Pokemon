@@ -1,7 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { PokemonCard } from '@/lib/types'
+import { getBrowserClient } from '@/lib/supabase-browser'
+import { AuthButton } from './AuthButton'
 import { CardTile } from './CardTile'
 import { ProgressRing } from './ProgressRing'
 
@@ -15,9 +17,31 @@ const TABS: { id: Tab; label: string }[] = [
 
 const isOwned = (c: PokemonCard) => c.status === 'possue'
 
-export function CardBrowser({ cards }: { cards: PokemonCard[] }) {
+export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
+  const [cards, setCards] = useState(initialCards)
   const [tab, setTab] = useState<Tab>('all')
   const [query, setQuery] = useState('')
+  const [loggedIn, setLoggedIn] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const supabase = getBrowserClient()
+    supabase.auth.getSession().then(({ data }) => setLoggedIn(!!data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => setLoggedIn(!!session))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  async function toggle(card: PokemonCard) {
+    const next = isOwned(card) ? 'falta' : 'possue'
+    setSaveError(null)
+    // atualizacao otimista; desfaz se o banco recusar
+    setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, status: next } : c)))
+    const { error } = await getBrowserClient().from('pokemon_cards').update({ status: next }).eq('id', card.id)
+    if (error) {
+      setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, status: card.status } : c)))
+      setSaveError('Não foi possível salvar. Verifique se você está logado.')
+    }
+  }
 
   const owned = cards.filter(isOwned).length
   const total = cards.length
@@ -74,18 +98,32 @@ export function CardBrowser({ cards }: { cards: PokemonCard[] }) {
           ))}
         </div>
 
-        <label className="relative block sm:w-72">
-          <span className="sr-only">Buscar carta por nome ou número</span>
-          <input
-            id="search-cards"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar nome ou número..."
-            className="w-full rounded-full border border-border bg-surface px-5 py-2.5 text-sm placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
-          />
-        </label>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label className="relative block sm:w-72">
+            <span className="sr-only">Buscar carta por nome ou número</span>
+            <input
+              id="search-cards"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar nome ou número..."
+              className="w-full rounded-full border border-border bg-surface px-5 py-2.5 text-sm placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+            />
+          </label>
+          <AuthButton loggedIn={loggedIn} onSignedOut={() => setLoggedIn(false)} />
+        </div>
       </div>
+
+      {loggedIn && (
+        <p className="mb-4 rounded-xl border border-success/30 bg-success/10 px-4 py-2 text-sm text-success">
+          Modo edição: toque em uma carta para marcar como &ldquo;tenho&rdquo; ou &ldquo;falta&rdquo;.
+        </p>
+      )}
+      {saveError && (
+        <p role="alert" className="mb-4 rounded-xl border border-accent/40 bg-accent/10 px-4 py-2 text-sm text-accent">
+          {saveError}
+        </p>
+      )}
 
       {visible.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border p-10 text-center text-muted">
@@ -95,7 +133,19 @@ export function CardBrowser({ cards }: { cards: PokemonCard[] }) {
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {visible.map((card) => (
             <li key={card.id}>
-              <CardTile card={card} owned={isOwned(card)} />
+              {loggedIn ? (
+                <button
+                  type="button"
+                  onClick={() => toggle(card)}
+                  aria-pressed={isOwned(card)}
+                  aria-label={`${card.nome_pt_br || card.nome_original}: ${isOwned(card) ? 'tenho' : 'falta'}`}
+                  className="block w-full cursor-pointer text-left"
+                >
+                  <CardTile card={card} owned={isOwned(card)} />
+                </button>
+              ) : (
+                <CardTile card={card} owned={isOwned(card)} />
+              )}
             </li>
           ))}
         </ul>
