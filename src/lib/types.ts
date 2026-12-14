@@ -7,4 +7,8 @@ export type PokemonCard = {
   set_origem: string
   status: string
   image_url?: string | null
+  local_id?: string | null
+  dex_id?: number | null
+  price_eur?: number | null
+  price_usd?: number | null
 }
