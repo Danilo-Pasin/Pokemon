@@ -1,0 +1,105 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import type { PokemonCard } from '@/lib/types'
+import { CardTile } from './CardTile'
+import { ProgressRing } from './ProgressRing'
+
+type Tab = 'all' | 'owned' | 'missing'
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'all', label: 'Todas' },
+  { id: 'owned', label: 'Tenho' },
+  { id: 'missing', label: 'Faltam' },
+]
+
+const isOwned = (c: PokemonCard) => c.status === 'possue'
+
+export function CardBrowser({ cards }: { cards: PokemonCard[] }) {
+  const [tab, setTab] = useState<Tab>('all')
+  const [query, setQuery] = useState('')
+
+  const owned = cards.filter(isOwned).length
+  const total = cards.length
+  const percent = total ? Math.round((owned / total) * 100) : 0
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return cards.filter((c) => {
+      if (tab === 'owned' && !isOwned(c)) return false
+      if (tab === 'missing' && isOwned(c)) return false
+      if (!q) return true
+      return (
+        c.nome_original.toLowerCase().includes(q) ||
+        (c.nome_pt_br ?? '').toLowerCase().includes(q) ||
+        String(c.numero_sequencial) === q
+      )
+    })
+  }, [cards, tab, query])
+
+  return (
+    <>
+      <section
+        aria-label="Progresso da coleção"
+        className="fade-up mb-8 flex flex-col items-center gap-6 rounded-3xl border border-border bg-surface/80 p-6 backdrop-blur sm:flex-row sm:p-8"
+      >
+        <ProgressRing percent={percent} />
+        <div className="text-center sm:text-left">
+          <p className="text-sm uppercase tracking-widest text-accent">Progresso do set</p>
+          <p className="mt-1 text-4xl font-semibold">
+            {owned}
+            <span className="text-muted"> / {total}</span>
+          </p>
+          <p className="mt-1 text-muted">
+            {total - owned} {total - owned === 1 ? 'carta falta' : 'cartas faltam'} para completar
+          </p>
+        </div>
+      </section>
+
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div role="tablist" aria-label="Filtrar cartas" className="inline-flex rounded-full border border-border bg-surface p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              id={`tab-${t.id}`}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                tab === t.id ? 'bg-accent text-white' : 'text-muted hover:text-foreground'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="relative block sm:w-72">
+          <span className="sr-only">Buscar carta por nome ou número</span>
+          <input
+            id="search-cards"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar nome ou número..."
+            className="w-full rounded-full border border-border bg-surface px-5 py-2.5 text-sm placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+          />
+        </label>
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border p-10 text-center text-muted">
+          Nenhuma carta encontrada.
+        </p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {visible.map((card) => (
+            <li key={card.id}>
+              <CardTile card={card} owned={isOwned(card)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}

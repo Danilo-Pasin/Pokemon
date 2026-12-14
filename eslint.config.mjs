@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Not part of the Next app (Deno edge functions / local scripts):
+    "supabase/**",
+    "test-migration.js",
   ]),
 ]);
 
