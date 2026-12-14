@@ -119,7 +119,7 @@ export function AuthButton({ loggedIn, onSignedOut }: Props) {
                 id="login-submit"
                 type="submit"
                 disabled={busy}
-                className="flex-1 rounded-full bg-accent py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="flex-1 rounded-full bg-accent-strong py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 {busy ? 'Entrando...' : 'Entrar'}
               </button>

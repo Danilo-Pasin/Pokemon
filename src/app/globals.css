@@ -9,6 +9,7 @@
   --muted: #9a9aae;
   --accent: #ff4d3d;
   --accent-2: #ff8a3d;
+  --accent-strong: #d92d20;
   --success: #34d399;
 }
 
@@ -21,6 +22,7 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
+  --color-accent-strong: var(--accent-strong);
   --color-success: var(--success);
   --font-sans: var(--font-outfit);
 }

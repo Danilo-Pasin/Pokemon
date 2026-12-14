@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Catálogo Pokémon TCG — 30º Aniversário
 
-## Getting Started
+PWA em Next.js (App Router) + Supabase para acompanhar a coleção do set **30th Celebration** (+ Classic Collection e energias): progresso, cartas repetidas, Pokédex e preços.
 
-First, run the development server:
+Site: https://www.catalogopokemon.site
+
+## Rodando localmente
 
 ```bash
+npm install
+cp .env.example .env.local   # preencha com as chaves do seu projeto Supabase
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Variáveis de ambiente:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variável | Onde | Para quê |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | local + Vercel | URL do projeto Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | local + Vercel | Chave pública (somente leitura via RLS) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **só Vercel** (nunca `NEXT_PUBLIC_`) | Atualização de preços (cron) |
+| `CRON_SECRET` | só Vercel | Protege `/api/cron/prices` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Banco de dados (Supabase → SQL Editor, nesta ordem)
 
-## Learn More
+1. `supabase/migrations/20241001_001_pokemon_cards.sql` — tabela e leitura pública (RLS)
+2. `supabase/setup_v2.sql` — 199 cartas reais (gerado do TCGdex), imagens, Pokédex e preços
+3. `supabase/quantidade.sql` — coluna `quantidade` (repetidas) e permissões de escrita
 
-To learn more about Next.js, take a look at the following resources:
+Depois crie seu usuário em **Authentication → Users** e **desative novos cadastros**
+(Sign In / Providers → "Allow new users to sign up"). Só o usuário logado altera a quantidade.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Para regenerar os dados das cartas: `node scripts/generate-seed.mjs` e cole o novo `supabase/setup_v2.sql`
+(não apaga a sua quantidade de cartas).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Recursos
 
-## Deploy on Vercel
+- Coleção com abas Todas / Tenho / Faltam / Repetidos, busca e progresso
+- Modo edição (login): `−` / `+` por carta, com quantidade
+- Página de detalhe da carta e Pokédex do set
+- Preços (US$ / €) atualizados 1x/dia via Vercel Cron (`vercel.json`)
+- PWA: instalável, funciona offline nas páginas já visitadas (`public/sw.js`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Vercel, com deploy automático a cada push na `main`. Node 22.x recomendado.

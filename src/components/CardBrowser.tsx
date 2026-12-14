@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import type { PokemonCard } from '@/lib/types'
 import { getBrowserClient } from '@/lib/supabase-browser'
@@ -12,9 +13,12 @@ type Tab = 'all' | 'owned' | 'missing' | 'duplicates'
 const isOwned = (c: PokemonCard) => c.quantidade > 0
 const isDuplicate = (c: PokemonCard) => c.quantidade > 1
 
+const TAB_PARAMS: Record<string, Tab> = { repetidos: 'duplicates', tenho: 'owned', faltam: 'missing' }
+
 export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
+  const searchParams = useSearchParams()
   const [cards, setCards] = useState(initialCards)
-  const [tab, setTab] = useState<Tab>('all')
+  const [tab, setTab] = useState<Tab>(() => TAB_PARAMS[searchParams.get('aba') ?? ''] ?? 'all')
   const [query, setQuery] = useState('')
   const [loggedIn, setLoggedIn] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -76,25 +80,25 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
     <>
       <section
         aria-label="Progresso da coleção"
-        className="fade-up mb-8 flex flex-col items-center gap-6 rounded-3xl border border-border bg-surface/80 p-6 backdrop-blur sm:flex-row sm:p-8"
+        className="fade-up mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 rounded-3xl border border-border bg-surface/80 p-5 backdrop-blur sm:mb-8 sm:flex-nowrap sm:p-8"
       >
-        <ProgressRing percent={percent} />
-        <div className="text-center sm:text-left">
-          <p className="text-sm uppercase tracking-widest text-accent">Progresso do set</p>
-          <p className="mt-1 text-4xl font-semibold">
+        <ProgressRing percent={percent} size={96} />
+        <div className="min-w-0 flex-1 sm:flex-none">
+          <p className="text-xs uppercase tracking-widest text-accent sm:text-sm">Progresso do set</p>
+          <p className="mt-1 text-3xl font-semibold sm:text-4xl">
             {stats.owned}
             <span className="text-muted"> / {stats.total}</span>
           </p>
-          <p className="mt-1 text-muted">
+          <p className="mt-1 text-sm text-muted sm:text-base">
             {stats.total - stats.owned} {stats.total - stats.owned === 1 ? 'carta falta' : 'cartas faltam'} para completar
           </p>
         </div>
         <dl className="grid w-full grid-cols-2 gap-3 text-center sm:ml-auto sm:w-auto">
-          <div className="rounded-2xl border border-border bg-surface-2 px-5 py-3">
+          <div className="rounded-2xl border border-border bg-surface-2 px-3 py-2 sm:px-5 sm:py-3">
             <dt className="text-xs uppercase tracking-wider text-muted">Cartas no total</dt>
             <dd className="text-2xl font-semibold tabular-nums">{stats.copies}</dd>
           </div>
-          <div className="rounded-2xl border border-border bg-surface-2 px-5 py-3">
+          <div className="rounded-2xl border border-border bg-surface-2 px-3 py-2 sm:px-5 sm:py-3">
             <dt className="text-xs uppercase tracking-wider text-muted">Repetidas</dt>
             <dd className="text-2xl font-semibold tabular-nums text-accent-2">{stats.extras}</dd>
           </div>
@@ -105,7 +109,7 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
         <div
           role="tablist"
           aria-label="Filtrar cartas"
-          className="inline-flex max-w-full self-start overflow-x-auto rounded-full border border-border bg-surface p-1"
+          className="flex w-full gap-0.5 overflow-x-auto rounded-full border border-border bg-surface p-1 lg:w-auto"
         >
           {tabs.map((t) => (
             <button
@@ -114,12 +118,12 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-                tab === t.id ? 'bg-accent text-white' : 'text-muted hover:text-foreground'
+              className={`flex flex-1 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors sm:px-4 sm:text-sm ${
+                tab === t.id ? 'bg-accent-strong text-white' : 'text-muted hover:text-foreground'
               }`}
             >
               {t.label}
-              <span className={`text-xs tabular-nums ${tab === t.id ? 'text-white/80' : 'text-muted/70'}`}>{t.count}</span>
+              <span className={`text-xs tabular-nums ${tab === t.id ? 'text-white' : 'text-muted'}`}>{t.count}</span>
             </button>
           ))}
         </div>

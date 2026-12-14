@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { PokemonCard } from '@/lib/types'
 
 // Cor de fundo por palavra-chave da raridade (raridades vem em ingles da API)
@@ -34,16 +35,15 @@ export function CardTile({ card, onChangeQty }: Props) {
         owned ? 'border-success/40' : 'border-border'
       }`}
     >
-      <div
-        className={`relative flex aspect-[5/7] items-center justify-center bg-gradient-to-br ${gradient} ${
-          owned ? '' : 'opacity-50 grayscale'
-        }`}
+      <Link
+        href={`/carta/${card.numero_sequencial}`}
+        className={`relative flex aspect-[5/7] items-center justify-center bg-gradient-to-br ${gradient}`}
       >
         {card.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={card.image_url} alt={name} loading="lazy" className="h-full w-full object-cover" />
+          <img src={card.image_url} alt={name} loading="lazy" className={`h-full w-full object-cover ${owned ? '' : 'opacity-50 grayscale'}`} />
         ) : (
-          <span className="select-none px-3 text-center text-lg font-semibold text-white/30">{name}</span>
+          <span className="select-none px-3 text-center text-lg font-semibold text-muted">{name}</span>
         )}
         <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white/90">
           {label}
@@ -56,10 +56,10 @@ export function CardTile({ card, onChangeQty }: Props) {
             {qty > 1 ? `×${qty}` : '✓'}
           </span>
         )}
-      </div>
+      </Link>
 
       <div className="p-3">
-        <h3 className="truncate text-sm font-semibold">{name}</h3>
+        <h2 className="truncate text-sm font-semibold">{name}</h2>
         <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted">
           <span className="truncate">{card.raridade}</span>
           {card.price_usd != null && <span className="shrink-0 text-foreground/80">US$ {card.price_usd.toFixed(2)}</span>}
@@ -89,7 +89,7 @@ export function CardTile({ card, onChangeQty }: Props) {
               onClick={() => onChangeQty(1)}
               disabled={qty >= 99}
               aria-label={`Adicionar uma cópia de ${name}`}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-lg text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-strong text-lg text-white transition-opacity hover:opacity-90 disabled:opacity-30"
             >
               +
             </button>

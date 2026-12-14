@@ -42,3 +42,4 @@ next-env.d.ts
 
 # scripts locais de teste
 /test-migration.js
+!.env.example

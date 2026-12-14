@@ -12,4 +12,5 @@ export type PokemonCard = {
   dex_id?: number | null
   price_eur?: number | null
   price_usd?: number | null
+  prices_updated_at?: string | null
 }
