@@ -1,58 +1,130 @@
 'use client'
-
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { PokemonCard } from '@/lib/types'
+import { GENERATIONS, artworkUrl, spriteUrl } from '@/lib/generations'
+import dexData from '@/data/pokedex.json'
 import { ProgressRing } from './ProgressRing'
 
-type Species = { dex: number; name: string; image: string | null; cards: PokemonCard[]; owned: number }
+type Entry = { id: number; name: string }
+type Species = { dex: number; name: string; cards: PokemonCard[]; owned: number }
 type Tab = 'all' | 'caught' | 'missing'
+
+const DEX = dexData as Entry[]
 
 export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
   const [tab, setTab] = useState<Tab>('all')
   const [query, setQuery] = useState('')
+  const [gen, setGen] = useState<number>(0) // 0 = nacional
+  const [panelOpen, setPanelOpen] = useState(false)
 
+  // Todos os Pokemon da Pokedex nacional, cruzados com as cartas da colecao por dex_id
   const species = useMemo(() => {
-    const map = new Map<number, Species>()
+    const byDex = new Map<number, PokemonCard[]>()
     for (const c of cards) {
       if (!c.dex_id) continue
-      const s = map.get(c.dex_id) ?? { dex: c.dex_id, name: c.nome_pt_br || c.nome_original, image: null, cards: [], owned: 0 }
-      s.cards.push(c)
-      if (c.quantidade > 0) s.owned++
-      if (!s.image && c.image_url) s.image = c.image_url
-      map.set(c.dex_id, s)
+      byDex.set(c.dex_id, [...(byDex.get(c.dex_id) ?? []), c])
     }
-    return [...map.values()].sort((a, b) => a.dex - b.dex)
+    return DEX.map((e): Species => {
+      const own = byDex.get(e.id) ?? []
+      return { dex: e.id, name: e.name, cards: own, owned: own.filter((c) => c.quantidade > 0).length }
+    })
   }, [cards])
 
-  const caught = species.filter((s) => s.owned > 0).length
-  const percent = species.length ? Math.round((caught / species.length) * 100) : 0
+  const genStats = useMemo(
+    () =>
+      GENERATIONS.map((g) => {
+        const list = species.filter((s) => s.dex >= g.from && s.dex <= g.to)
+        return { ...g, total: list.length, caught: list.filter((s) => s.owned > 0).length }
+      }),
+    [species]
+  )
+  const nationalCaught = species.filter((s) => s.owned > 0).length
 
-  const visible = species.filter((s) => {
+  const current = gen === 0 ? null : genStats.find((g) => g.id === gen)!
+  const scoped = current ? species.filter((s) => s.dex >= current.from && s.dex <= current.to) : species
+  const caught = current ? current.caught : nationalCaught
+  const percent = scoped.length ? Math.round((caught / scoped.length) * 100) : 0
+
+  const q = query.trim().toLowerCase()
+  const visible = scoped.filter((s) => {
     if (tab === 'caught' && s.owned === 0) return false
     if (tab === 'missing' && s.owned > 0) return false
-    const q = query.trim().toLowerCase()
     return !q || s.name.toLowerCase().includes(q) || String(s.dex) === q.replace('#', '')
   })
 
   const tabs: { id: Tab; label: string; count: number }[] = [
-    { id: 'all', label: 'Todos', count: species.length },
+    { id: 'all', label: 'Todos', count: scoped.length },
     { id: 'caught', label: 'Capturados', count: caught },
-    { id: 'missing', label: 'Faltam', count: species.length - caught },
+    { id: 'missing', label: 'Faltam', count: scoped.length - caught },
   ]
+
+  const title = current ? `${current.label} · ${current.region}` : 'Pokédex Nacional'
 
   return (
     <>
-      <section className="fade-up mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 rounded-3xl border border-border bg-surface/80 p-5 backdrop-blur sm:mb-8 sm:flex-nowrap sm:p-8">
-        <ProgressRing percent={percent} size={96} />
-        <div className="min-w-0 flex-1 sm:flex-none">
-          <p className="text-xs uppercase tracking-widest text-accent sm:text-sm">Pokédex do set</p>
-          <p className="mt-1 text-3xl font-semibold sm:text-4xl">
-            {caught}
-            <span className="text-muted"> / {species.length}</span>
-          </p>
-          <p className="mt-1 text-sm text-muted sm:text-base">Pokémon diferentes que já aparecem na sua coleção</p>
+      <section className="fade-up mb-6 rounded-3xl border border-border bg-surface/80 p-5 backdrop-blur sm:mb-8 sm:p-8">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-4 sm:flex-nowrap">
+          <ProgressRing percent={percent} size={96} />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs uppercase tracking-widest text-accent sm:text-sm">{title}</p>
+            <p className="mt-1 text-3xl font-semibold sm:text-4xl">
+              {caught}
+              <span className="text-muted"> / {scoped.length}</span>
+            </p>
+            <p className="mt-1 text-sm text-muted sm:text-base">
+              {scoped.length - caught} {scoped.length - caught === 1 ? 'Pokémon falta' : 'Pokémon faltam'} na sua coleção de cartas
+            </p>
+          </div>
+          <button
+            id="btn-geracoes"
+            type="button"
+            aria-expanded={panelOpen}
+            aria-controls="painel-geracoes"
+            onClick={() => setPanelOpen((v) => !v)}
+            className="w-full rounded-full border border-border bg-surface-2 px-5 py-2.5 text-sm font-medium transition-colors hover:border-accent/60 sm:w-auto"
+          >
+            {current ? `${current.label} · ${current.region}` : 'Todas as gerações'} {panelOpen ? '▴' : '▾'}
+          </button>
         </div>
+
+        {panelOpen && (
+          <div id="painel-geracoes" role="group" aria-label="Escolher geração" className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-5 sm:grid-cols-3 lg:grid-cols-5">
+            {[{ id: 0, label: 'Nacional', region: 'Todas', icon: 25, total: species.length, caught: nationalCaught }, ...genStats].map((g) => {
+              const active = gen === g.id
+              const pct = g.total ? (g.caught / g.total) * 100 : 0
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setGen(g.id)
+                    setPanelOpen(false)
+                  }}
+                  className={`rounded-2xl border p-3 text-left transition-colors hover:border-accent/60 ${
+                    active ? 'border-accent bg-accent/10' : 'border-border bg-surface-2'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={spriteUrl(g.icon)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 [image-rendering:pixelated]" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{g.label}</p>
+                      <p className="truncate text-xs text-muted">{g.region}</p>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs tabular-nums text-muted">
+                    {g.caught} / {g.total}
+                  </p>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-border">
+                    <div className="h-full rounded-full bg-accent-strong" style={{ width: `${pct}%` }} />
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </section>
 
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -91,38 +163,48 @@ export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {visible.map((s) => {
             const has = s.owned > 0
-            const first = s.cards[0]
-            return (
-              <li key={s.dex}>
-                <Link
-                  href={`/carta/${first.numero_sequencial}`}
-                  className={`group block overflow-hidden rounded-2xl border bg-surface transition duration-200 hover:-translate-y-1 hover:border-accent/60 ${
-                    has ? 'border-success/40' : 'border-border'
-                  }`}
-                >
-                  <div className={`relative flex aspect-square items-center justify-center bg-surface-2`}>
-                    {s.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={s.image} alt={s.name} loading="lazy" className={`h-full w-full object-cover object-top ${has ? '' : 'opacity-40 grayscale'}`} />
-                    ) : (
-                      <span className="px-2 text-center text-sm text-muted">{s.name}</span>
-                    )}
-                    <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white/90">
-                      #{String(s.dex).padStart(3, '0')}
+            const body = (
+              <>
+                <div className="relative flex aspect-square items-center justify-center bg-surface-2 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={artworkUrl(s.dex)}
+                    alt={s.name}
+                    width={475}
+                    height={475}
+                    loading="lazy"
+                    decoding="async"
+                    className={`h-full w-full object-contain ${has ? '' : 'opacity-40 brightness-75 grayscale'}`}
+                  />
+                  <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white/90">
+                    #{String(s.dex).padStart(3, '0')}
+                  </span>
+                  {has && (
+                    <span aria-label="Capturado" className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-success text-xs font-bold text-black">
+                      ✓
                     </span>
-                    {has && (
-                      <span aria-label="Capturado" className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-success text-xs font-bold text-black">
-                        ✓
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <h2 className="truncate text-sm font-semibold">{s.name}</h2>
-                    <p className="text-xs text-muted">
-                      {s.owned}/{s.cards.length} {s.cards.length === 1 ? 'carta' : 'cartas'}
-                    </p>
-                  </div>
-                </Link>
+                  )}
+                </div>
+                <div className="p-3">
+                  <h2 className="truncate text-sm font-semibold">{s.name}</h2>
+                  <p className="text-xs text-muted">
+                    {has ? `${s.owned}/${s.cards.length} ${s.cards.length === 1 ? 'carta' : 'cartas'}` : s.cards.length > 0 ? `0/${s.cards.length} cartas` : 'Sem carta no set'}
+                  </p>
+                </div>
+              </>
+            )
+            const cls = `group block overflow-hidden rounded-2xl border bg-surface transition duration-200 ${
+              has ? 'border-success/40' : 'border-border'
+            }`
+            return (
+              <li key={s.dex} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 260px' }}>
+                {s.cards.length > 0 ? (
+                  <Link href={`/carta/${s.cards[0].numero_sequencial}`} className={`${cls} hover:-translate-y-1 hover:border-accent/60`}>
+                    {body}
+                  </Link>
+                ) : (
+                  <div className={cls}>{body}</div>
+                )}
               </li>
             )
           })}

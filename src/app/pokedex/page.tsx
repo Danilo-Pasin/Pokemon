@@ -5,7 +5,7 @@ import { PokedexBrowser } from '@/components/PokedexBrowser'
 
 export const metadata: Metadata = {
   title: 'Pokédex',
-  description: 'Quais Pokémon do set 30º Aniversário já estão na minha coleção.',
+  description: 'Pokédex nacional com os 1025 Pokémon e quais já estão na minha coleção de cartas.',
 }
 
 async function Species() {
@@ -22,7 +22,7 @@ export default function PokedexPage() {
       <header className="mb-8 md:mb-10">
         <p className="mb-2 text-sm font-medium uppercase tracking-widest text-accent">Pokémon TCG</p>
         <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">Pokédex</h1>
-        <p className="mt-2 text-muted">Cada Pokémon do set, e quais você já capturou em carta.</p>
+        <p className="mt-2 text-muted">Todos os Pokémon, por geração, e quais você já capturou em carta.</p>
       </header>
       <Suspense fallback={<div aria-busy="true" className="h-64 animate-pulse rounded-3xl bg-surface" />}>
         <Species />
