@@ -14,8 +14,17 @@ function gradientFor(rarity: string) {
   return 'from-slate-500/30 to-slate-800/40'
 }
 
-export function CardTile({ card, owned }: { card: PokemonCard; owned: boolean }) {
+type Props = {
+  card: PokemonCard
+  /** Quando definido (modo edicao), mostra os botoes - e + */
+  onChangeQty?: (delta: 1 | -1) => void
+}
+
+export function CardTile({ card, onChangeQty }: Props) {
   const name = card.nome_pt_br || card.nome_original
+  const qty = card.quantidade
+  const owned = qty > 0
+  const extras = Math.max(qty - 1, 0)
   const gradient = gradientFor(card.raridade)
   const label = card.local_id && !/^\d+$/.test(card.local_id) ? card.local_id.toUpperCase() : `#${card.numero_sequencial}`
 
@@ -41,19 +50,51 @@ export function CardTile({ card, owned }: { card: PokemonCard; owned: boolean })
         </span>
         {owned && (
           <span
-            aria-label="Tenho"
-            className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-success text-xs font-bold text-black"
+            aria-label={`${qty} ${qty === 1 ? 'cópia' : 'cópias'}`}
+            className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-success px-1.5 text-xs font-bold text-black"
           >
-            ✓
+            {qty > 1 ? `×${qty}` : '✓'}
           </span>
         )}
       </div>
+
       <div className="p-3">
         <h3 className="truncate text-sm font-semibold">{name}</h3>
         <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted">
           <span className="truncate">{card.raridade}</span>
           {card.price_usd != null && <span className="shrink-0 text-foreground/80">US$ {card.price_usd.toFixed(2)}</span>}
         </div>
+        {extras > 0 && (
+          <p className="mt-1 text-xs font-medium text-accent-2">
+            {extras} {extras === 1 ? 'repetida' : 'repetidas'}
+          </p>
+        )}
+
+        {onChangeQty && (
+          <div className="mt-3 flex items-center justify-between rounded-full border border-border bg-surface-2 p-1">
+            <button
+              type="button"
+              onClick={() => onChangeQty(-1)}
+              disabled={qty <= 0}
+              aria-label={`Remover uma cópia de ${name}`}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-lg transition-colors hover:bg-border disabled:opacity-30 disabled:hover:bg-transparent"
+            >
+              −
+            </button>
+            <span className="min-w-8 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+              {qty}
+            </span>
+            <button
+              type="button"
+              onClick={() => onChangeQty(1)}
+              disabled={qty >= 99}
+              aria-label={`Adicionar uma cópia de ${name}`}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-lg text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+            >
+              +
+            </button>
+          </div>
+        )}
       </div>
     </article>
   )

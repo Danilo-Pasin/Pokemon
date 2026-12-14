@@ -7,15 +7,10 @@ import { AuthButton } from './AuthButton'
 import { CardTile } from './CardTile'
 import { ProgressRing } from './ProgressRing'
 
-type Tab = 'all' | 'owned' | 'missing'
+type Tab = 'all' | 'owned' | 'missing' | 'duplicates'
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'all', label: 'Todas' },
-  { id: 'owned', label: 'Tenho' },
-  { id: 'missing', label: 'Faltam' },
-]
-
-const isOwned = (c: PokemonCard) => c.status === 'possue'
+const isOwned = (c: PokemonCard) => c.quantidade > 0
+const isDuplicate = (c: PokemonCard) => c.quantidade > 1
 
 export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
   const [cards, setCards] = useState(initialCards)
@@ -31,27 +26,43 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  async function toggle(card: PokemonCard) {
-    const next = isOwned(card) ? 'falta' : 'possue'
+  async function changeQty(card: PokemonCard, delta: 1 | -1) {
+    const previous = card.quantidade
+    const next = Math.min(99, Math.max(0, previous + delta))
+    if (next === previous) return
     setSaveError(null)
     // atualizacao otimista; desfaz se o banco recusar
-    setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, status: next } : c)))
-    const { error } = await getBrowserClient().from('pokemon_cards').update({ status: next }).eq('id', card.id)
+    setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, quantidade: next } : c)))
+    const { error } = await getBrowserClient().from('pokemon_cards').update({ quantidade: next }).eq('id', card.id)
     if (error) {
-      setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, status: card.status } : c)))
+      setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, quantidade: previous } : c)))
       setSaveError('Não foi possível salvar. Verifique se você está logado.')
     }
   }
 
-  const owned = cards.filter(isOwned).length
-  const total = cards.length
-  const percent = total ? Math.round((owned / total) * 100) : 0
+  const stats = useMemo(() => {
+    const owned = cards.filter(isOwned).length
+    const copies = cards.reduce((sum, c) => sum + c.quantidade, 0)
+    const extras = cards.reduce((sum, c) => sum + Math.max(c.quantidade - 1, 0), 0)
+    const duplicateCards = cards.filter(isDuplicate).length
+    return { owned, total: cards.length, copies, extras, duplicateCards }
+  }, [cards])
+
+  const percent = stats.total ? Math.round((stats.owned / stats.total) * 100) : 0
+
+  const tabs: { id: Tab; label: string; count: number }[] = [
+    { id: 'all', label: 'Todas', count: stats.total },
+    { id: 'owned', label: 'Tenho', count: stats.owned },
+    { id: 'missing', label: 'Faltam', count: stats.total - stats.owned },
+    { id: 'duplicates', label: 'Repetidos', count: stats.duplicateCards },
+  ]
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
     return cards.filter((c) => {
       if (tab === 'owned' && !isOwned(c)) return false
       if (tab === 'missing' && isOwned(c)) return false
+      if (tab === 'duplicates' && !isDuplicate(c)) return false
       if (!q) return true
       return (
         c.nome_original.toLowerCase().includes(q) ||
@@ -71,29 +82,44 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
         <div className="text-center sm:text-left">
           <p className="text-sm uppercase tracking-widest text-accent">Progresso do set</p>
           <p className="mt-1 text-4xl font-semibold">
-            {owned}
-            <span className="text-muted"> / {total}</span>
+            {stats.owned}
+            <span className="text-muted"> / {stats.total}</span>
           </p>
           <p className="mt-1 text-muted">
-            {total - owned} {total - owned === 1 ? 'carta falta' : 'cartas faltam'} para completar
+            {stats.total - stats.owned} {stats.total - stats.owned === 1 ? 'carta falta' : 'cartas faltam'} para completar
           </p>
         </div>
+        <dl className="grid w-full grid-cols-2 gap-3 text-center sm:ml-auto sm:w-auto">
+          <div className="rounded-2xl border border-border bg-surface-2 px-5 py-3">
+            <dt className="text-xs uppercase tracking-wider text-muted">Cartas no total</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{stats.copies}</dd>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface-2 px-5 py-3">
+            <dt className="text-xs uppercase tracking-wider text-muted">Repetidas</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-accent-2">{stats.extras}</dd>
+          </div>
+        </dl>
       </section>
 
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div role="tablist" aria-label="Filtrar cartas" className="inline-flex rounded-full border border-border bg-surface p-1">
-          {TABS.map((t) => (
+      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div
+          role="tablist"
+          aria-label="Filtrar cartas"
+          className="inline-flex max-w-full self-start overflow-x-auto rounded-full border border-border bg-surface p-1"
+        >
+          {tabs.map((t) => (
             <button
               key={t.id}
               id={`tab-${t.id}`}
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
                 tab === t.id ? 'bg-accent text-white' : 'text-muted hover:text-foreground'
               }`}
             >
               {t.label}
+              <span className={`text-xs tabular-nums ${tab === t.id ? 'text-white/80' : 'text-muted/70'}`}>{t.count}</span>
             </button>
           ))}
         </div>
@@ -116,7 +142,7 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
 
       {loggedIn && (
         <p className="mb-4 rounded-xl border border-success/30 bg-success/10 px-4 py-2 text-sm text-success">
-          Modo edição: toque em uma carta para marcar como &ldquo;tenho&rdquo; ou &ldquo;falta&rdquo;.
+          Modo edição: use − e + em cada carta para ajustar a quantidade. Acima de 1 conta como repetida.
         </p>
       )}
       {saveError && (
@@ -127,25 +153,13 @@ export function CardBrowser({ cards: initialCards }: { cards: PokemonCard[] }) {
 
       {visible.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border p-10 text-center text-muted">
-          Nenhuma carta encontrada.
+          {tab === 'duplicates' ? 'Você ainda não tem cartas repetidas.' : 'Nenhuma carta encontrada.'}
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {visible.map((card) => (
             <li key={card.id}>
-              {loggedIn ? (
-                <button
-                  type="button"
-                  onClick={() => toggle(card)}
-                  aria-pressed={isOwned(card)}
-                  aria-label={`${card.nome_pt_br || card.nome_original}: ${isOwned(card) ? 'tenho' : 'falta'}`}
-                  className="block w-full cursor-pointer text-left"
-                >
-                  <CardTile card={card} owned={isOwned(card)} />
-                </button>
-              ) : (
-                <CardTile card={card} owned={isOwned(card)} />
-              )}
+              <CardTile card={card} onChangeQty={loggedIn ? (d) => changeQty(card, d) : undefined} />
             </li>
           ))}
         </ul>

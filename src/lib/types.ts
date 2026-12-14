@@ -6,6 +6,7 @@ export type PokemonCard = {
   raridade: string
   set_origem: string
   status: string
+  quantidade: number
   image_url?: string | null
   local_id?: string | null
   dex_id?: number | null

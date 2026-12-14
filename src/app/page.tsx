@@ -28,7 +28,13 @@ async function Cards() {
     )
   }
 
-  return <CardBrowser cards={cards as PokemonCard[]} />
+  const normalized = (cards as PokemonCard[]).map((c) => ({
+    ...c,
+    // compatibilidade: antes da coluna `quantidade`, usava-se apenas `status`
+    quantidade: c.quantidade ?? (c.status === 'possue' ? 1 : 0),
+  }))
+
+  return <CardBrowser cards={normalized} />
 }
 
 function CardsSkeleton() {
