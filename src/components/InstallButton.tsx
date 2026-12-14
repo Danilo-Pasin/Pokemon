@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -61,7 +62,8 @@ export function InstallButton() {
         Instalar app
       </button>
 
-      {showHelp && (
+      {showHelp &&
+        createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -91,8 +93,9 @@ export function InstallButton() {
               Entendi
             </button>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   )
 }
