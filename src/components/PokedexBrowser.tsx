@@ -1,45 +1,47 @@
 'use client'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import type { PokemonCard } from '@/lib/types'
+import type { DexSummary } from '@/lib/types'
 import { GENERATIONS, artworkUrl, spriteUrl } from '@/lib/generations'
 import dexData from '@/data/pokedex.json'
 import { ProgressRing } from './ProgressRing'
 
 type Entry = { id: number; name: string }
-type Species = { dex: number; name: string; cards: PokemonCard[]; owned: number }
+type Species = { dex: number; name: string; total: number; owned: number; sets: number }
+type Mode = 'set' | 'master'
 type Tab = 'all' | 'caught' | 'missing'
 
 const DEX = dexData as Entry[]
 
-export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
+export function PokedexBrowser({ summary }: { summary: DexSummary[] }) {
   const [tab, setTab] = useState<Tab>('all')
   const [query, setQuery] = useState('')
   const [gen, setGen] = useState<number>(0) // 0 = nacional
   const [panelOpen, setPanelOpen] = useState(false)
+  const [mode, setMode] = useState<Mode>('set')
 
-  // Todos os Pokemon da Pokedex nacional, cruzados com as cartas da colecao por dex_id
+  // Todos os Pokemon da Pokedex nacional, cruzados com o resumo de cartas por Pokemon.
+  // Set: tenho ao menos 1 carta do Pokemon. Master Set: tenho todas as cartas dele.
   const species = useMemo(() => {
-    const byDex = new Map<number, PokemonCard[]>()
-    for (const c of cards) {
-      if (!c.dex_id) continue
-      byDex.set(c.dex_id, [...(byDex.get(c.dex_id) ?? []), c])
-    }
+    const byDex = new Map(summary.map((r) => [r.dex_id, r]))
     return DEX.map((e): Species => {
-      const own = byDex.get(e.id) ?? []
-      return { dex: e.id, name: e.name, cards: own, owned: own.filter((c) => c.quantidade > 0).length }
+      const r = byDex.get(e.id)
+      return { dex: e.id, name: e.name, total: r?.total_cartas ?? 0, owned: r?.cartas_tenho ?? 0, sets: r?.total_sets ?? 0 }
     })
-  }, [cards])
+  }, [summary])
+
+  const isCaught = (s: Species) => (mode === 'master' ? s.total > 0 && s.owned >= s.total : s.owned > 0)
 
   const genStats = useMemo(
     () =>
       GENERATIONS.map((g) => {
         const list = species.filter((s) => s.dex >= g.from && s.dex <= g.to)
-        return { ...g, total: list.length, caught: list.filter((s) => s.owned > 0).length }
+        return { ...g, total: list.length, caught: list.filter(isCaught).length }
       }),
-    [species]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [species, mode]
   )
-  const nationalCaught = species.filter((s) => s.owned > 0).length
+  const nationalCaught = species.filter(isCaught).length
 
   const current = gen === 0 ? null : genStats.find((g) => g.id === gen)!
   const scoped = current ? species.filter((s) => s.dex >= current.from && s.dex <= current.to) : species
@@ -48,8 +50,8 @@ export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
 
   const q = query.trim().toLowerCase()
   const visible = scoped.filter((s) => {
-    if (tab === 'caught' && s.owned === 0) return false
-    if (tab === 'missing' && s.owned > 0) return false
+    if (tab === 'caught' && !isCaught(s)) return false
+    if (tab === 'missing' && isCaught(s)) return false
     return !q || s.name.toLowerCase().includes(q) || String(s.dex) === q.replace('#', '')
   })
 
@@ -73,8 +75,23 @@ export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
               <span className="text-muted"> / {scoped.length}</span>
             </p>
             <p className="mt-1 text-sm text-muted sm:text-base">
-              {scoped.length - caught} {scoped.length - caught === 1 ? 'Pokémon falta' : 'Pokémon faltam'} na sua coleção de cartas
+              {scoped.length - caught} {scoped.length - caught === 1 ? 'Pokémon falta' : 'Pokémon faltam'} {mode === 'master' ? 'para o Master Set (todas as cartas)' : 'na sua coleção de cartas'}
             </p>
+          </div>
+          <div role="group" aria-label="Modo de contagem" className="flex w-full rounded-full border border-border bg-surface-2 p-1 sm:w-auto">
+            {(['set', 'master'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                className={`flex-1 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                  mode === m ? 'bg-accent-strong text-white' : 'text-muted hover:text-foreground'
+                }`}
+              >
+                {m === 'set' ? 'Set' : 'Master Set'}
+              </button>
+            ))}
           </div>
           <button
             id="btn-geracoes"
@@ -162,7 +179,7 @@ export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
       ) : (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {visible.map((s) => {
-            const has = s.owned > 0
+            const has = isCaught(s)
             const body = (
               <>
                 <div className="relative flex aspect-square items-center justify-center bg-surface-2 p-2">
@@ -188,7 +205,7 @@ export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
                 <div className="p-3">
                   <h2 className="truncate text-sm font-semibold">{s.name}</h2>
                   <p className="text-xs text-muted">
-                    {has ? `${s.owned}/${s.cards.length} ${s.cards.length === 1 ? 'carta' : 'cartas'}` : s.cards.length > 0 ? `0/${s.cards.length} cartas` : 'Sem carta no set'}
+                    {s.total === 0 ? 'Sem cartas' : `${s.owned}/${s.total} ${s.total === 1 ? 'carta' : 'cartas'}${s.sets > 1 ? ` \u00b7 ${s.sets} sets` : ''}`}
                   </p>
                 </div>
               </>
@@ -198,8 +215,8 @@ export function PokedexBrowser({ cards }: { cards: PokemonCard[] }) {
             }`
             return (
               <li key={s.dex} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 260px' }}>
-                {s.cards.length > 0 ? (
-                  <Link href={`/carta/${s.cards[0].numero_sequencial}`} className={`${cls} hover:-translate-y-1 hover:border-accent/60`}>
+                {s.total > 0 ? (
+                  <Link href={`/pokedex/${s.dex}`} className={`${cls} hover:-translate-y-1 hover:border-accent/60`}>
                     {body}
                   </Link>
                 ) : (

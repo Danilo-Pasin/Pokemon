@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { getCardByNumber } from '@/lib/cards'
+import { getCardByNumber, getSets } from '@/lib/cards'
 import { formatBRL, getFxRates, priceBRL } from '@/lib/fx'
 
 export const metadata: Metadata = { title: 'Carta' }
@@ -12,7 +12,7 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
   const n = Number(numero)
   if (!Number.isInteger(n)) notFound()
 
-  const [{ card, prev, next, error }, fx] = await Promise.all([getCardByNumber(n), getFxRates()])
+  const [{ card, prev, next, error }, fx, sets] = await Promise.all([getCardByNumber(n), getFxRates(), getSets()])
   if (error) {
     return <p className="rounded-2xl border border-accent/40 bg-accent/10 p-6 text-accent">Erro ao carregar a carta.</p>
   }
@@ -45,7 +45,7 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
       <div>
         <p className="text-sm uppercase tracking-widest text-accent">
           {card.local_id && !/^\d+$/.test(card.local_id) ? card.local_id.toUpperCase() : `#${card.numero_sequencial}`} ·{' '}
-          {card.set_origem === 'classic_collection' ? 'Classic Collection' : card.set_origem === 'energy' ? 'Energias' : '30th Celebration'}
+          {sets.get(card.set_id ?? '')?.nome ?? (card.set_origem === 'classic_collection' ? 'Classic Collection' : card.set_origem === 'energy' ? 'Energias' : '30th Celebration')}
         </p>
         <h1 className="mt-1 text-4xl font-semibold tracking-tight">{name}</h1>
         {card.nome_pt_br && card.nome_pt_br !== card.nome_original && <p className="mt-1 text-muted">{card.nome_original}</p>}
@@ -86,6 +86,10 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
         {card.dex_id && (
           <p className="mt-4 text-sm text-muted">
             Pokédex nacional: <span className="text-foreground">#{card.dex_id}</span>
+            {' · '}
+            <Link href={`/pokedex/${card.dex_id}`} className="text-accent underline-offset-4 hover:underline">
+              Ver todas as cartas deste Pokémon
+            </Link>
           </p>
         )}
 

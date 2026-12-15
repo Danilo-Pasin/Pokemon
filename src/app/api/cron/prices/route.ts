@@ -20,13 +20,29 @@ export async function GET(request: Request) {
     cookies: { getAll: () => [], setAll: () => {} },
   })
 
-  const { data: cards, error } = await supabase
-    .from('pokemon_cards')
-    .select('id, tcgdex_id')
-    .not('tcgdex_id', 'like', 'energy-%')
+  // Com ~14 mil cartas nao cabe tudo em 60 s: atualiza sempre as cartas que eu tenho
+  // e, em rodizio, um lote das demais (as com preco mais antigo primeiro).
+  const ROTATION_BATCH = 150
+  const [owned, rotation] = await Promise.all([
+    supabase
+      .from('pokemon_cards')
+      .select('id, tcgdex_id')
+      .gt('quantidade', 0)
+      .not('tcgdex_id', 'like', 'energy-%'),
+    supabase
+      .from('pokemon_cards')
+      .select('id, tcgdex_id')
+      .eq('quantidade', 0)
+      .not('tcgdex_id', 'is', null)
+      .not('tcgdex_id', 'like', 'energy-%')
+      .order('prices_updated_at', { ascending: true, nullsFirst: true })
+      .limit(ROTATION_BATCH),
+  ])
+  const error = owned.error ?? rotation.error
+  const cards = [...(owned.data ?? []), ...(rotation.data ?? [])]
 
-  if (error || !cards) {
-    return Response.json({ error: error?.message ?? 'sem dados' }, { status: 500 })
+  if (error) {
+    return Response.json({ error: error.message }, { status: 500 })
   }
 
   let updated = 0
@@ -40,7 +56,11 @@ export async function GET(request: Request) {
         const card = queue.shift()!
         try {
           const price = await fetchCardPrice(card.tcgdex_id)
-          if (!price) continue
+          if (!price) {
+            // Sem preco na API: marca a data para a carta nao ficar presa no inicio do rodizio
+            await supabase.from('pokemon_cards').update({ prices_updated_at: now }).eq('id', card.id)
+            continue
+          }
           const { error: upErr } = await supabase
             .from('pokemon_cards')
             .update({ price_eur: price.eur, price_usd: price.usd, prices_updated_at: now })

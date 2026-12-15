@@ -83,13 +83,18 @@ Armadilhas já vividas:
 - Imagens `raw.githubusercontent.com/PokeAPI/sprites/...` (arte oficial dos Pokémon) funcionam para 1–1025.
 - A PokéAPI não tem nomes em pt-BR. A Pokédex usa o nome em inglês.
 
-## 3. Decisões em aberto (resolver ANTES de começar a Fase 1)
+## 3. Decisões (RESOLVIDAS em 2026-12-15)
 
-1. **Idioma do catálogo:** só `pt`, ou `pt` + cartas só existentes em `en` marcadas como EN? *Recomendação: começar só com `pt`; deixar a coluna `idioma` pronta para a fase opcional.*
-2. **Master Set:** contar variações (normal/reverse/holo) como cartas separadas ou 1 por número de carta? *Recomendação: 1 por (set, número). Variantes ficam para depois, porque dobrariam a modelagem de quantidade.*
-3. **Quantidade por variante?** Hoje `quantidade` é um número por carta. Manter assim.
-4. **O que fazer com as 199 cartas atuais?** *Recomendação: mantê-las, sem perder quantidades (ver 4.1).*
-5. **Preços:** manter preço por carta com USD/EUR e conversão para BRL (já existe).
+O Danilo pediu para executar o plano e começar pelas decisões; adotei as recomendações abaixo (ele pode reverter depois):
+
+1. **Idioma do catálogo:** só `pt` (coluna `idioma` já criada para uma fase opcional com EN).
+2. **Master Set:** 1 carta por (set, número). Variações normal/reverse/holo **não** são contadas separadamente.
+3. **Quantidade:** continua 1 número por carta (`quantidade`).
+4. **As 199 cartas atuais:** mantidas, com quantidades intactas. A importação casa por `tcgdex_id` e **nunca altera** `quantidade`, `status`, `numero_sequencial` nem `image_url` delas.
+5. **Preços:** por carta em USD/EUR com conversão para BRL, como hoje.
+6. **Como importar os dados:** script local (`scripts/import-catalog.mjs`) grava no Supabase pela API REST usando a `SUPABASE_SERVICE_ROLE_KEY`, que o Danilo coloca **só no `.env.local`** (arquivo ignorado pelo Git). Evita colar ~14 mil linhas de SQL. A migração de esquema (`supabase/catalogo_fase1.sql`) ele roda no SQL Editor.
+7. **Chave de rota das cartas novas:** `numero_sequencial` das cartas novas começa em 1000 (as 199 atuais ocupam 1–199). A rota `/carta/[numero]` continua funcionando para todas.
+8. **Escopo da home:** a home continua mostrando só a coleção do Danilo: `set_origem in ('celebration','classic_collection','energy')` ou `quantidade > 0`.
 
 ## 4. Plano por fases
 

@@ -1,10 +1,10 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { PokemonCard } from '@/lib/types'
 import { formatBRL, priceBRL, type FxRates } from '@/lib/fx'
-import { getBrowserClient } from '@/lib/supabase-browser'
+import { useCardEditing } from '@/lib/use-card-editing'
 import { AuthButton } from './AuthButton'
 import { CardTile } from './CardTile'
 import { ProgressRing } from './ProgressRing'
@@ -22,29 +22,7 @@ export function CardBrowser({ cards: initialCards, fx }: { cards: PokemonCard[];
   const [tab, setTab] = useState<Tab>(() => TAB_PARAMS[searchParams.get('aba') ?? ''] ?? 'all')
   const [query, setQuery] = useState('')
   const [rarity, setRarity] = useState('')
-  const [loggedIn, setLoggedIn] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const supabase = getBrowserClient()
-    supabase.auth.getSession().then(({ data }) => setLoggedIn(!!data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => setLoggedIn(!!session))
-    return () => data.subscription.unsubscribe()
-  }, [])
-
-  async function changeQty(card: PokemonCard, delta: 1 | -1) {
-    const previous = card.quantidade
-    const next = Math.min(99, Math.max(0, previous + delta))
-    if (next === previous) return
-    setSaveError(null)
-    // atualizacao otimista; desfaz se o banco recusar
-    setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, quantidade: next } : c)))
-    const { error } = await getBrowserClient().from('pokemon_cards').update({ quantidade: next }).eq('id', card.id)
-    if (error) {
-      setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, quantidade: previous } : c)))
-      setSaveError('Não foi possível salvar. Verifique se você está logado.')
-    }
-  }
+  const { loggedIn, setLoggedIn, saveError, changeQty } = useCardEditing(setCards)
 
   const stats = useMemo(() => {
     const owned = cards.filter(isOwned).length

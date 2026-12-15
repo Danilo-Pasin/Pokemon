@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { getCards } from '@/lib/cards'
+import { getDexSummary } from '@/lib/cards'
 import { PokedexBrowser } from '@/components/PokedexBrowser'
 
 export const metadata: Metadata = {
@@ -9,11 +9,11 @@ export const metadata: Metadata = {
 }
 
 async function Species() {
-  const { cards, error } = await getCards()
+  const { summary, error } = await getDexSummary()
   if (error) {
     return <p className="rounded-2xl border border-accent/40 bg-accent/10 p-6 text-accent">Erro ao carregar a Pokédex.</p>
   }
-  return <PokedexBrowser cards={cards} />
+  return <PokedexBrowser summary={summary} />
 }
 
 export default function PokedexPage() {
