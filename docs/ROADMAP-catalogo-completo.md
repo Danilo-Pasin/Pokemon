@@ -10,8 +10,8 @@
 | 1 Catálogo completo | **Feita.** 14.204 cartas e 126 sets no banco; as 199 originais com quantidades idênticas (80 cópias antes e depois). Rodar de novo `node scripts/fetch-catalog.mjs` e `node scripts/import-catalog.mjs` atualiza o catálogo sem mexer em quantidades. |
 | 2 Página do Pokémon | **Feita** (`/pokedex/[dex]`, com −/+ quando logado). |
 | 3 Set / Master Set | **Feita** na Pokédex (toggle Set / Master Set) e na página do Pokémon (progresso do Master Set + sets com carta sua). |
-| 4 Ordenação, filtros, chips, lista | Pendente |
-| 5 Conquistas, histórico de preços, compartilhar | Pendente |
+| 4 Ordenação, filtros, chips | **Feita** (ordenar na coleção, na Pokédex e na página do Pokémon; filtros por set e raridade; chips removíveis). **Pendente:** visualização em lista e busca global. |
+| 5 Conquistas e extras | **Feita em parte:** 19 conquistas na Pokédex e botão Compartilhar na página do Pokémon. **Pendente:** histórico de preços (tabela `price_history` + gráfico, exige SQL novo) e alternar pt/EN. |
 
 Notas da execução:
 - Raridades ficaram em português (as 199 originais foram traduzidas no banco).

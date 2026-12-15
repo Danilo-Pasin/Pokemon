@@ -5,10 +5,20 @@ import type { DexSummary } from '@/lib/types'
 import { GENERATIONS, artworkUrl, spriteUrl } from '@/lib/generations'
 import dexData from '@/data/pokedex.json'
 import { ProgressRing } from './ProgressRing'
+import { SortSelect, type SortOption } from './controls'
+import { Achievements, type Achievement } from './Achievements'
 
 type Entry = { id: number; name: string }
 type Species = { dex: number; name: string; total: number; owned: number; sets: number }
 type Mode = 'set' | 'master'
+type Sort = 'numero' | 'nome' | 'tenho' | 'cartas'
+
+const SORTS: SortOption<Sort>[] = [
+  { id: 'numero', label: 'Número' },
+  { id: 'nome', label: 'Nome' },
+  { id: 'tenho', label: 'Mais cartas minhas' },
+  { id: 'cartas', label: 'Mais cartas no catálogo' },
+]
 type Tab = 'all' | 'caught' | 'missing'
 
 const DEX = dexData as Entry[]
@@ -19,6 +29,7 @@ export function PokedexBrowser({ summary }: { summary: DexSummary[] }) {
   const [gen, setGen] = useState<number>(0) // 0 = nacional
   const [panelOpen, setPanelOpen] = useState(false)
   const [mode, setMode] = useState<Mode>('set')
+  const [sort, setSort] = useState<Sort>('numero')
 
   // Todos os Pokemon da Pokedex nacional, cruzados com o resumo de cartas por Pokemon.
   // Set: tenho ao menos 1 carta do Pokemon. Master Set: tenho todas as cartas dele.
@@ -49,11 +60,21 @@ export function PokedexBrowser({ summary }: { summary: DexSummary[] }) {
   const percent = scoped.length ? Math.round((caught / scoped.length) * 100) : 0
 
   const q = query.trim().toLowerCase()
-  const visible = scoped.filter((s) => {
+  const filtered = scoped.filter((s) => {
     if (tab === 'caught' && !isCaught(s)) return false
     if (tab === 'missing' && isCaught(s)) return false
     return !q || s.name.toLowerCase().includes(q) || String(s.dex) === q.replace('#', '')
   })
+  const visible =
+    sort === 'numero'
+      ? filtered
+      : [...filtered].sort((a, b) =>
+          sort === 'nome'
+            ? a.name.localeCompare(b.name)
+            : sort === 'tenho'
+              ? b.owned - a.owned || a.dex - b.dex
+              : b.total - a.total || a.dex - b.dex
+        )
 
   const tabs: { id: Tab; label: string; count: number }[] = [
     { id: 'all', label: 'Todos', count: scoped.length },
@@ -61,10 +82,42 @@ export function PokedexBrowser({ summary }: { summary: DexSummary[] }) {
     { id: 'missing', label: 'Faltam', count: scoped.length - caught },
   ]
 
+  // Conquistas: sempre sobre a Pokedex nacional no modo Set (>= 1 carta), independente do filtro atual
+  const achievements = useMemo<Achievement[]>(() => {
+    const caughtAll = species.filter((s) => s.owned > 0).length
+    const copies = summary.reduce((sum, r) => sum + r.copias, 0)
+    const masterDone = species.filter((s) => s.total > 0 && s.owned >= s.total).length
+    const list: Achievement[] = [
+      { id: 'first', title: 'Primeira captura', description: 'Tenha uma carta de 1 Pokémon', current: caughtAll, target: 1 },
+      ...[10, 25, 50, 100, 250, 500].map((n) => ({
+        id: `dex-${n}`,
+        title: n === 10 ? 'Treinador iniciante' : n === 25 ? 'Colecionador' : n === 50 ? 'Explorador' : n === 100 ? 'Pesquisador' : n === 250 ? 'Mestre Pokémon' : 'Enciclopédia',
+        description: `Capture ${n} Pokémon diferentes`,
+        current: caughtAll,
+        target: n,
+      })),
+      { id: 'dex-all', title: 'Pokédex completa', description: 'Capture os 1025 Pokémon', current: caughtAll, target: DEX.length },
+      ...GENERATIONS.map((g) => {
+        const list = species.filter((s) => s.dex >= g.from && s.dex <= g.to)
+        return {
+          id: `gen-${g.id}`,
+          title: `${g.region} completa`,
+          description: `Capture todos os Pokémon da ${g.label}`,
+          current: list.filter((s) => s.owned > 0).length,
+          target: list.length,
+        }
+      }),
+      { id: 'master', title: 'Primeiro Master Set', description: 'Tenha todas as cartas de 1 Pokémon', current: masterDone, target: 1 },
+      { id: 'copies', title: 'Colecionador de cartas', description: 'Tenha 100 cartas no total', current: copies, target: 100 },
+    ]
+    return list
+  }, [species, summary])
+
   const title = current ? `${current.label} · ${current.region}` : 'Pokédex Nacional'
 
   return (
     <>
+      <Achievements items={achievements} />
       <section className="fade-up mb-6 rounded-3xl border border-border bg-surface/80 p-5 backdrop-blur sm:mb-8 sm:p-8">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-4 sm:flex-nowrap">
           <ProgressRing percent={percent} size={96} />
@@ -161,6 +214,7 @@ export function PokedexBrowser({ summary }: { summary: DexSummary[] }) {
             </button>
           ))}
         </div>
+        <SortSelect id="sort-pokedex" value={sort} options={SORTS} onChange={setSort} />
         <label className="block sm:w-72">
           <span className="sr-only">Buscar Pokémon por nome ou número</span>
           <input

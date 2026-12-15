@@ -6,6 +6,7 @@ import { getCardsByDex } from '@/lib/cards'
 import { getFxRates } from '@/lib/fx'
 import { GENERATIONS, artworkUrl } from '@/lib/generations'
 import { PokemonCards } from '@/components/PokemonCards'
+import { ShareButton } from '@/components/ShareButton'
 import dexData from '@/data/pokedex.json'
 
 const DEX = dexData as { id: number; name: string }[]
@@ -65,6 +66,7 @@ async function Detail({ params }: { params: Promise<{ dex: string }> }) {
         <Link href="/pokedex" className="rounded-full border border-border px-4 py-2 text-sm text-muted hover:text-foreground">
           Voltar à Pokédex
         </Link>
+        <ShareButton title={`${entry.name} · Pokédex`} text={`Minhas cartas de ${entry.name}`} />
         {n < DEX.length && (
           <Link href={`/pokedex/${n + 1}`} className="rounded-full bg-accent-strong px-4 py-2 text-sm font-medium text-white hover:opacity-90">
             Próximo →

@@ -8,8 +8,17 @@ import { useCardEditing } from '@/lib/use-card-editing'
 import { AuthButton } from './AuthButton'
 import { CardTile } from './CardTile'
 import { ProgressRing } from './ProgressRing'
+import { ActiveChips, SortSelect, type Chip, type SortOption } from './controls'
 
 type Tab = 'all' | 'owned' | 'missing' | 'duplicates'
+type Sort = 'numero' | 'nome' | 'preco' | 'raridade'
+
+const SORTS: SortOption<Sort>[] = [
+  { id: 'numero', label: 'Número' },
+  { id: 'nome', label: 'Nome' },
+  { id: 'preco', label: 'Preço (maior)' },
+  { id: 'raridade', label: 'Raridade' },
+]
 
 const isOwned = (c: PokemonCard) => c.quantidade > 0
 const isDuplicate = (c: PokemonCard) => c.quantidade > 1
@@ -22,6 +31,7 @@ export function CardBrowser({ cards: initialCards, fx }: { cards: PokemonCard[];
   const [tab, setTab] = useState<Tab>(() => TAB_PARAMS[searchParams.get('aba') ?? ''] ?? 'all')
   const [query, setQuery] = useState('')
   const [rarity, setRarity] = useState('')
+  const [sort, setSort] = useState<Sort>('numero')
   const { loggedIn, setLoggedIn, saveError, changeQty } = useCardEditing(setCards)
 
   const stats = useMemo(() => {
@@ -50,7 +60,7 @@ export function CardBrowser({ cards: initialCards, fx }: { cards: PokemonCard[];
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return cards.filter((c) => {
+    const list = cards.filter((c) => {
       if (tab === 'owned' && !isOwned(c)) return false
       if (tab === 'missing' && isOwned(c)) return false
       if (tab === 'duplicates' && !isDuplicate(c)) return false
@@ -62,7 +72,22 @@ export function CardBrowser({ cards: initialCards, fx }: { cards: PokemonCard[];
         String(c.numero_sequencial) === q
       )
     })
-  }, [cards, tab, query, rarity])
+    const name = (c: PokemonCard) => c.nome_pt_br || c.nome_original
+    if (sort === 'nome') list.sort((a, b) => name(a).localeCompare(name(b), 'pt-BR'))
+    else if (sort === 'preco') list.sort((a, b) => (priceBRL(b, fx) ?? -1) - (priceBRL(a, fx) ?? -1))
+    else if (sort === 'raridade') list.sort((a, b) => a.raridade.localeCompare(b.raridade, 'pt-BR') || a.numero_sequencial - b.numero_sequencial)
+    return list
+  }, [cards, tab, query, rarity, sort, fx])
+
+  const chips: Chip[] = []
+  if (tab !== 'all') chips.push({ key: 'tab', label: tabs.find((t) => t.id === tab)?.label ?? '', onRemove: () => setTab('all') })
+  if (rarity) chips.push({ key: 'rarity', label: rarity, onRemove: () => setRarity('') })
+  if (query.trim()) chips.push({ key: 'query', label: `“${query.trim()}”`, onRemove: () => setQuery('') })
+  const clearAll = () => {
+    setTab('all')
+    setRarity('')
+    setQuery('')
+  }
 
   return (
     <>
@@ -148,9 +173,12 @@ export function CardBrowser({ cards: initialCards, fx }: { cards: PokemonCard[];
               ))}
             </select>
           </label>
+          <SortSelect id="sort-cards" value={sort} options={SORTS} onChange={setSort} />
           <AuthButton loggedIn={loggedIn} onSignedOut={() => setLoggedIn(false)} />
         </div>
       </div>
+
+      <ActiveChips chips={chips} onClear={clearAll} />
 
       {loggedIn && (
         <p className="mb-4 rounded-xl border border-success/30 bg-success/10 px-4 py-2 text-sm text-success">
