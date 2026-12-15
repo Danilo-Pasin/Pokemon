@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { fetchCardPrice } from '@/lib/tcgdex'
+import { getFxRates, priceBRL } from '@/lib/fx'
 
 // Atualiza os precos das cartas a partir do TCGdex. Chamada pelo Vercel Cron.
 export const maxDuration = 60
@@ -74,5 +75,34 @@ export async function GET(request: Request) {
     })
   )
 
-  return Response.json({ total: cards.length, updated, failed })
+  // Foto diaria do valor da colecao (cartas com quantidade > 0) em R$
+  let snapshot: { ok: boolean; valor_brl?: number; error?: string } = { ok: false }
+  try {
+    const fx = await getFxRates()
+    const { data: mine, error: mineErr } = await supabase
+      .from('pokemon_cards')
+      .select('quantidade, price_usd, price_eur')
+      .gt('quantidade', 0)
+    if (mineErr) throw mineErr
+    const rows = mine ?? []
+    const valor = rows.reduce((sum, c) => sum + (priceBRL(c, fx) ?? 0) * c.quantidade, 0)
+    const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+    const { error: histErr } = await supabase.from('colecao_historico').upsert(
+      {
+        dia,
+        valor_brl: Math.round(valor * 100) / 100,
+        cartas: rows.length,
+        copias: rows.reduce((sum, c) => sum + c.quantidade, 0),
+        cambio_usd_brl: fx.usd,
+        atualizado_em: now,
+      },
+      { onConflict: 'dia' }
+    )
+    if (histErr) throw histErr
+    snapshot = { ok: true, valor_brl: Math.round(valor * 100) / 100 }
+  } catch (e) {
+    snapshot = { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+
+  return Response.json({ total: cards.length, updated, failed, snapshot })
 }

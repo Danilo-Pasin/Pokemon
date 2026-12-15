@@ -102,3 +102,16 @@ export async function getCardsByDex(dex: number) {
   const cards = rows.map(normalize).sort((a, b) => date(a).localeCompare(date(b)) || num(a) - num(b))
   return { cards, sets, error: null as string | null }
 }
+
+export type HistoryPoint = { dia: string; valor_brl: number; copias: number; cartas: number }
+
+/** Historico diario do valor da colecao. Vazio se a tabela ainda nao existe. */
+export async function getValueHistory(): Promise<HistoryPoint[]> {
+  const { data, error } = await createSupabaseClient()
+    .from('colecao_historico')
+    .select('dia, valor_brl, copias, cartas')
+    .order('dia', { ascending: true })
+    .limit(730)
+  if (error) return []
+  return (data ?? []).map((r) => ({ ...r, valor_brl: Number(r.valor_brl) })) as HistoryPoint[]
+}
