@@ -5,7 +5,7 @@ import { thumbUrl } from '@/lib/images'
 // Cor de fundo por palavra-chave da raridade (raridades vem em ingles da API)
 function gradientFor(rarity: string) {
   const r = rarity.toLowerCase()
-  if (r.includes('rgb') || r.includes('futuristic')) return 'from-pink-500/30 via-emerald-500/20 to-blue-600/30'
+  if (r.includes('rgb') || r.includes('futuristic') || r.includes('futurista')) return 'from-pink-500/30 via-emerald-500/20 to-blue-600/30'
   if (
     r.includes('special illustration') || r.includes('ilustração especial') || r.includes('secret') || r.includes('secreta') ||
     r.includes('hyper') || r.includes('hiper') || r.includes('ultra')
@@ -16,7 +16,7 @@ function gradientFor(rarity: string) {
   if (r.includes('rare') || r.includes('rara') || r.includes('holo')) return 'from-amber-400/30 to-orange-900/40'
   if (r.includes('uncommon') || r.includes('incomum')) return 'from-sky-500/30 to-slate-800/40'
   if (r.includes('energy') || r.includes('energia')) return 'from-emerald-500/30 to-teal-900/40'
-  if (r.includes('classic')) return 'from-yellow-500/25 to-red-900/40'
+  if (r.includes('classic') || r.includes('clássica')) return 'from-yellow-500/25 to-red-900/40'
   return 'from-slate-500/30 to-slate-800/40'
 }
 
@@ -36,7 +36,13 @@ export function CardTile({ card, onChangeQty, price, setName }: Props) {
   const owned = qty > 0
   const extras = Math.max(qty - 1, 0)
   const gradient = gradientFor(card.raridade)
-  const label = card.local_id && !/^\d+$/.test(card.local_id) ? card.local_id.toUpperCase() : `#${card.numero_sequencial}`
+  // Cartas do catalogo (numero >= 1000) mostram o numero dentro do set; as do set de 30 anos mantem o numero da colecao
+  const label =
+    card.local_id && !/^\d+$/.test(card.local_id)
+      ? card.local_id.toUpperCase()
+      : card.numero_sequencial >= 1000 && card.local_id
+        ? `#${card.local_id}`
+        : `#${card.numero_sequencial}`
 
   return (
     <article

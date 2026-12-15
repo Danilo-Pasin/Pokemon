@@ -44,7 +44,7 @@ async function Detail({ params }: { params: Promise<{ numero: string }> }) {
 
       <div>
         <p className="text-sm uppercase tracking-widest text-accent">
-          {card.local_id && !/^\d+$/.test(card.local_id) ? card.local_id.toUpperCase() : `#${card.numero_sequencial}`} ·{' '}
+          {card.local_id && !/^\d+$/.test(card.local_id) ? card.local_id.toUpperCase() : card.numero_sequencial >= 1000 && card.local_id ? `#${card.local_id}` : `#${card.numero_sequencial}`} ·{' '}
           {sets.get(card.set_id ?? '')?.nome ?? (card.set_origem === 'classic_collection' ? 'Classic Collection' : card.set_origem === 'energy' ? 'Energias' : '30th Celebration')}
         </p>
         <h1 className="mt-1 text-4xl font-semibold tracking-tight">{name}</h1>

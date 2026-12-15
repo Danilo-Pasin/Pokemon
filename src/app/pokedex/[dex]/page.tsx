@@ -13,7 +13,12 @@ const DEX = dexData as { id: number; name: string }[]
 export async function generateMetadata({ params }: { params: Promise<{ dex: string }> }): Promise<Metadata> {
   const { dex } = await params
   const entry = DEX.find((e) => e.id === Number(dex))
-  return { title: entry ? `${entry.name} · Pokédex` : 'Pokémon' }
+  return {
+    title: entry ? `${entry.name} · Pokédex` : 'Pokémon',
+    description: entry
+      ? `Todas as cartas de ${entry.name} (#${entry.id}) de todos os sets, com progresso do Master Set e valor em reais.`
+      : 'Cartas do Pokémon.',
+  }
 }
 
 async function Detail({ params }: { params: Promise<{ dex: string }> }) {
